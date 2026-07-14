@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>動画フレーム抽出</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172026;
+      --muted: #5b6670;
+      --line: #d8dee5;
+      --paper: #f6f8fb;
+      --panel: #ffffff;
+      --accent: #0b6bcb;
+      --accent-2: #0f8f78;
+      --danger: #a33a32;
+      --shadow: 0 12px 28px rgba(31, 43, 55, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    main {
+      width: min(1180px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 28px 0 40px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 44px);
+      letter-spacing: 0;
+      line-height: 1.05;
+    }
+
+    .hint {
+      margin: 8px 0 0;
+      color: var(--muted);
+      max-width: 760px;
+      line-height: 1.6;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel,
+    .preview,
+    .frames {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel { padding: 18px; }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+    }
+
+    input[type="file"],
+    input[type="number"],
+    select {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--ink);
+      padding: 9px 10px;
+    }
+
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .check {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin: 12px 0 16px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .subhead {
+      border-top: 1px solid var(--line);
+      margin-top: 18px;
+      padding-top: 16px;
+    }
+
+    .subhead h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button {
+      min-height: 42px;
+      border: 0;
+      border-radius: 7px;
+      color: #fff;
+      background: var(--accent);
+      font-weight: 750;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #334155;
+    }
+
+    button.download {
+      grid-column: 1 / -1;
+      background: var(--accent-2);
+    }
+
+    button.pdf {
+      grid-column: 1 / -1;
+      background: #7c3aed;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+    }
+
+    .status {
+      min-height: 54px;
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 7px;
+      background: #eef3f8;
+      color: #26343f;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    progress {
+      width: 100%;
+      height: 14px;
+      margin-top: 10px;
+      accent-color: var(--accent);
+    }
+
+    .preview {
+      overflow: hidden;
+    }
+
+    video {
+      display: block;
+      width: 100%;
+      max-height: 520px;
+      background: #111827;
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+      border-top: 1px solid var(--line);
+    }
+
+    .meta div {
+      background: #fff;
+      padding: 12px;
+      min-width: 0;
+    }
+
+    .meta b {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .meta span {
+      display: block;
+      overflow-wrap: anywhere;
+      font-weight: 750;
+    }
+
+    .frames {
+      grid-column: 1 / -1;
+      padding: 14px;
+    }
+
+    .frames h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+
+    .thumbs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 10px;
+    }
+
+    .thumb {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .thumb img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      background: #111827;
+    }
+
+    .thumb a {
+      display: block;
+      padding: 8px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .warn {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    canvas { display: none; }
+
+    @media (max-width: 840px) {
+      main { width: min(100vw - 22px, 1180px); padding-top: 18px; }
+      header { display: block; }
+      .grid { grid-template-columns: 1fr; }
+      .meta { grid-template-columns: 1fr 1fr; }
+      .buttons { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>動画フレーム抽出</h1>
+        <p class="hint">動画を選び、指定したFPSまたは秒間隔で静止画を作成します。処理はこのブラウザ内だけで行われます。</p>
+      </div>
+    </header>
+
+    <section class="grid">
+      <aside class="panel">
+        <div class="field">
+          <label for="videoFile">動画ファイル</label>
+          <input id="videoFile" type="file" accept="video/*">
+        </div>
+
+        <div class="field">
+          <label for="mode">抽出方法</label>
+          <select id="mode">
+            <option value="fps">FPSを指定して抽出</option>
+            <option value="interval">秒間隔を指定して抽出</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <div class="field" id="fpsField">
+            <label for="fps">抽出FPS</label>
+            <input id="fps" type="number" min="0.1" step="0.1" value="30">
+          </div>
+          <div class="field" id="intervalField" hidden>
+            <label for="interval">秒間隔</label>
+            <input id="interval" type="number" min="0.01" step="0.01" value="1">
+          </div>
+          <div class="field">
+            <label for="limit">最大枚数</label>
+            <input id="limit" type="number" min="1" step="1" value="900">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="format">画像形式</label>
+            <select id="format">
+              <option value="image/png">PNG</option>
+              <option value="image/jpeg">JPEG</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="quality">JPEG品質</label>
+            <input id="quality" type="number" min="0.1" max="1" step="0.05" value="0.92">
+          </div>
+        </div>
+
+        <label class="check">
+          <input id="previewOnly" type="checkbox" checked>
+          <span>プレビューは先頭60枚だけ表示する</span>
+        </label>
+
+        <div class="subhead">
+          <h2>A4 PDF配置</h2>
+          <div class="row">
+            <div class="field">
+              <label for="pdfCols">列数</label>
+              <input id="pdfCols" type="number" min="1" max="4" step="1" value="2">
+            </div>
+            <div class="field">
+              <label for="pdfRows">行数</label>
+              <input id="pdfRows" type="number" min="1" max="10" step="1" value="7">
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="pdfMargin">余白 mm</label>
+              <input id="pdfMargin" type="number" min="5" max="30" step="1" value="12">
+            </div>
+            <div class="field">
+              <label for="pdfGap">間隔 mm</label>
+              <input id="pdfGap" type="number" min="0" max="12" step="1" value="4">
+            </div>
+          </div>
+          <div class="field">
+            <label for="pdfOrientation">用紙向き</label>
+            <select id="pdfOrientation">
+              <option value="portrait">縦 A4</option>
+              <option value="landscape">横 A4</option>
+            </select>
+          </div>
+          <label class="check">
+            <input id="pdfLabels" type="checkbox" checked>
+            <span>画像番号を入れる</span>
+          </label>
+        </div>
+
+        <div class="buttons">
+          <button id="extractBtn" disabled>抽出開始</button>
+          <button id="clearBtn" class="secondary" disabled>クリア</button>
+          <button id="zipBtn" class="download" disabled>ZIPを保存</button>
+          <button id="pdfBtn" class="pdf" disabled>A4 PDFを保存</button>
+        </div>
+
+        <div class="status" id="status">動画を選択してください。</div>
+        <progress id="progress" value="0" max="1" hidden></progress>
+      </aside>
+
+      <section class="preview">
+        <video id="video" controls muted playsinline></video>
+        <div class="meta">
+          <div><b>長さ</b><span id="duration">-</span></div>
+          <div><b>サイズ</b><span id="size">-</span></div>
+          <div><b>予定枚数</b><span id="estimate">-</span></div>
+          <div><b>作成済み</b><span id="count">0</span></div>
+        </div>
+      </section>
+
+      <section class="frames">
+        <h2>抽出画像</h2>
+        <div class="thumbs" id="thumbs"></div>
+      </section>
+    </section>
+  </main>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const fileInput = document.getElementById("videoFile");
+    const modeInput = document.getElementById("mode");
+    const fpsInput = document.getElementById("fps");
+    const intervalInput = document.getElementById("interval");
+    const fpsField = document.getElementById("fpsField");
+    const intervalField = document.getElementById("intervalField");
+    const limitInput = document.getElementById("limit");
+    const formatInput = document.getElementById("format");
+    const qualityInput = document.getElementById("quality");
+    const previewOnlyInput = document.getElementById("previewOnly");
+    const pdfColsInput = document.getElementById("pdfCols");
+    const pdfRowsInput = document.getElementById("pdfRows");
+    const pdfMarginInput = document.getElementById("pdfMargin");
+    const pdfGapInput = document.getElementById("pdfGap");
+    const pdfOrientationInput = document.getElementById("pdfOrientation");
+    const pdfLabelsInput = document.getElementById("pdfLabels");
+    const extractBtn = document.getElementById("extractBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const zipBtn = document.getElementById("zipBtn");
+    const pdfBtn = document.getElementById("pdfBtn");
+    const statusBox = document.getElementById("status");
+    const progress = document.getElementById("progress");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const thumbs = document.getElementById("thumbs");
+    const durationEl = document.getElementById("duration");
+    const sizeEl = document.getElementById("size");
+    const estimateEl = document.getElementById("estimate");
+    const countEl = document.getElementById("count");
+
+    let objectUrl = "";
+    let extracted = [];
+    let busy = false;
+
+    const crcTable = (() => {
+      const table = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c >>> 0;
+      }
+      return table;
+    })();
+
+    function setStatus(message, danger = false) {
+      statusBox.innerHTML = danger ? `<span class="warn">${message}</span>` : message;
+    }
+
+    function secondsLabel(value) {
+      if (!Number.isFinite(value)) return "-";
+      const minutes = Math.floor(value / 60);
+      const seconds = (value % 60).toFixed(2).padStart(5, "0");
+      return `${minutes}:${seconds}`;
+    }
+
+    function getStep() {
+      if (modeInput.value === "fps") return 1 / Math.max(0.1, Number(fpsInput.value) || 30);
+      return Math.max(0.01, Number(intervalInput.value) || 1);
+    }
+
+    function estimateFrames() {
+      const duration = video.duration;
+      if (!Number.isFinite(duration)) return 0;
+      return Math.max(1, Math.floor(duration / getStep()) + 1);
+    }
+
+    function updateEstimate() {
+      const estimated = estimateFrames();
+      const limit = Math.max(1, Number(limitInput.value) || 1);
+      estimateEl.textContent = estimated ? String(Math.min(estimated, limit)) : "-";
+    }
+
+    function clearFrames() {
+      for (const frame of extracted) URL.revokeObjectURL(frame.url);
+      extracted = [];
+      thumbs.textContent = "";
+      countEl.textContent = "0";
+      zipBtn.disabled = true;
+      pdfBtn.disabled = true;
+      clearBtn.disabled = !video.src;
+      progress.hidden = true;
+      progress.value = 0;
+    }
+
+    function waitForSeek(time) {
+      return new Promise((resolve, reject) => {
+        const done = () => {
+          cleanup();
+          resolve();
+        };
+        const fail = () => {
+          cleanup();
+          reject(new Error("動画の読み込みに失敗しました。"));
+        };
+        const cleanup = () => {
+          video.removeEventListener("seeked", done);
+          video.removeEventListener("error", fail);
+        };
+        video.addEventListener("seeked", done, { once: true });
+        video.addEventListener("error", fail, { once: true });
+        video.currentTime = Math.min(Math.max(time, 0), Math.max(video.duration - 0.001, 0));
+      });
+    }
+
+    function canvasToBlob(type, quality) {
+      return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+    }
+
+    function addThumb(frame, index) {
+      if (previewOnlyInput.checked && index >= 60) return;
+      const item = document.createElement("div");
+      item.className = "thumb";
+      const img = document.createElement("img");
+      img.src = frame.url;
+      img.alt = frame.name;
+      const link = document.createElement("a");
+      link.href = frame.url;
+      link.download = frame.name;
+      link.textContent = frame.name;
+      item.append(img, link);
+      thumbs.append(item);
+    }
+
+    async function extractFrames() {
+      if (!video.src || busy) return;
+      busy = true;
+      extractBtn.disabled = true;
+      zipBtn.disabled = true;
+      clearFrames();
+
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      const duration = video.duration;
+      const step = getStep();
+      const limit = Math.max(1, Number(limitInput.value) || 1);
+      const total = Math.min(estimateFrames(), limit);
+      const type = formatInput.value;
+      const ext = type === "image/jpeg" ? "jpg" : "png";
+      const quality = Math.min(1, Math.max(0.1, Number(qualityInput.value) || 0.92));
+      const ctx = canvas.getContext("2d", { willReadFrequently: false });
+
+      canvas.width = width;
+      canvas.height = height;
+      progress.hidden = false;
+      progress.max = total;
+      progress.value = 0;
+
+      try {
+        video.pause();
+        for (let index = 0; index < total; index++) {
+          const time = Math.min(index * step, Math.max(duration - 0.001, 0));
+          await waitForSeek(time);
+          ctx.drawImage(video, 0, 0, width, height);
+          const blob = await canvasToBlob(type, quality);
+          if (!blob) throw new Error("画像の作成に失敗しました。");
+          const name = `frame_${String(index + 1).padStart(6, "0")}_${time.toFixed(3)}s.${ext}`;
+          const url = URL.createObjectURL(blob);
+          const frame = { name, blob, url };
+          extracted.push(frame);
+          addThumb(frame, index);
+          progress.value = index + 1;
+          countEl.textContent = String(extracted.length);
+          setStatus(`${extracted.length} / ${total} 枚を作成中...`);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        setStatus(`${extracted.length}枚の画像を作成しました。ZIP保存またはA4 PDF保存できます。`);
+        zipBtn.disabled = extracted.length === 0;
+        pdfBtn.disabled = extracted.length === 0;
+      } catch (error) {
+        setStatus(error.message || "抽出中にエラーが発生しました。", true);
+      } finally {
+        busy = false;
+        extractBtn.disabled = !video.src;
+        clearBtn.disabled = !video.src && extracted.length === 0;
+      }
+    }
+
+    function mmToPt(mm) {
+      return mm * 72 / 25.4;
+    }
+
+    function pdfEscape(value) {
+      return String(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+    }
+
+    function blobToImage(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("PDF用の画像読み込みに失敗しました。"));
+        };
+        img.src = url;
+      });
+    }
+
+    async function frameToJpeg(frame) {
+      const img = await blobToImage(frame.blob);
+      const pdfCanvas = document.createElement("canvas");
+      pdfCanvas.width = img.naturalWidth || img.width;
+      pdfCanvas.height = img.naturalHeight || img.height;
+      const ctx = pdfCanvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      ctx.drawImage(img, 0, 0, pdfCanvas.width, pdfCanvas.height);
+      const blob = await new Promise((resolve) => pdfCanvas.toBlob(resolve, "image/jpeg", 0.9));
+      if (!blob) throw new Error("PDF用JPEGの作成に失敗しました。");
+      return {
+        name: frame.name,
+        width: pdfCanvas.width,
+        height: pdfCanvas.height,
+        data: new Uint8Array(await blob.arrayBuffer())
+      };
+    }
+
+    function encodePdfString(value) {
+      return new TextEncoder().encode(value);
+    }
+
+    function makePdfObject(id, parts) {
+      const encodedParts = [encodePdfString(`${id} 0 obj\n`)];
+      for (const part of parts) {
+        encodedParts.push(typeof part === "string" ? encodePdfString(part) : part);
+      }
+      encodedParts.push(encodePdfString("\nendobj\n"));
+      return encodedParts;
+    }
+
+    function buildPdf(images, options) {
+      const a4Portrait = { width: 595.28, height: 841.89 };
+      const pageSize = options.orientation === "landscape"
+        ? { width: a4Portrait.height, height: a4Portrait.width }
+        : a4Portrait;
+      const perPage = options.cols * options.rows;
+      const pageCount = Math.ceil(images.length / perPage);
+      const margin = mmToPt(options.marginMm);
+      const gap = mmToPt(options.gapMm);
+      const labelWidth = options.labels ? 34 : 0;
+      const cellWidth = (pageSize.width - margin * 2 - gap * (options.cols - 1)) / options.cols;
+      const cellHeight = (pageSize.height - margin * 2 - gap * (options.rows - 1)) / options.rows;
+      const imageBoxWidth = Math.max(20, cellWidth - labelWidth);
+      const imageBoxHeight = cellHeight;
+
+      const catalogId = 1;
+      const pagesId = 2;
+      const fontId = 3;
+      let nextId = 4;
+      const pages = [];
+
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        const slice = images.slice(pageIndex * perPage, (pageIndex + 1) * perPage);
+        pages.push({
+          images: slice.map((image) => ({ image, id: nextId++ })),
+          contentId: nextId++,
+          pageId: nextId++
+        });
+      }
+
+      const objects = new Map();
+      objects.set(catalogId, makePdfObject(catalogId, [`<< /Type /Catalog /Pages ${pagesId} 0 R >>`]));
+      objects.set(fontId, makePdfObject(fontId, ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]));
+
+      for (const page of pages) {
+        const resources = page.images.map((entry, index) => `/Im${index + 1} ${entry.id} 0 R`).join(" ");
+        let stream = "0.86 0.88 0.90 RG 0.4 w\n";
+
+        page.images.forEach((entry, index) => {
+          const globalIndex = images.indexOf(entry.image);
+          const col = index % options.cols;
+          const row = Math.floor(index / options.cols);
+          const cellX = margin + col * (cellWidth + gap);
+          const cellY = pageSize.height - margin - (row + 1) * cellHeight - row * gap;
+          const ratio = Math.min(imageBoxWidth / entry.image.width, imageBoxHeight / entry.image.height);
+          const drawW = entry.image.width * ratio;
+          const drawH = entry.image.height * ratio;
+          const drawX = cellX + labelWidth + (imageBoxWidth - drawW) / 2;
+          const drawY = cellY + (imageBoxHeight - drawH) / 2;
+          stream += `${cellX.toFixed(2)} ${cellY.toFixed(2)} ${cellWidth.toFixed(2)} ${cellHeight.toFixed(2)} re S\n`;
+          if (options.labels) {
+            const label = String(globalIndex + 1).padStart(4, "0");
+            stream += `BT /F1 6 Tf 0.28 0.33 0.38 rg ${cellX.toFixed(2)} ${(cellY + 7).toFixed(2)} Td (${pdfEscape(label)}) Tj ET\n`;
+          }
+          stream += `q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(2)} cm /Im${index + 1} Do Q\n`;
+        });
+
+        const contentBytes = encodePdfString(stream);
+        objects.set(page.contentId, makePdfObject(page.contentId, [
+          `<< /Length ${contentBytes.length} >>\nstream\n`,
+          contentBytes,
+          "\nendstream"
+        ]));
+
+        for (const entry of page.images) {
+          objects.set(entry.id, makePdfObject(entry.id, [
+            `<< /Type /XObject /Subtype /Image /Width ${entry.image.width} /Height ${entry.image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${entry.image.data.length} >>\nstream\n`,
+            entry.image.data,
+            "\nendstream"
+          ]));
+        }
+
+        objects.set(page.pageId, makePdfObject(page.pageId, [
+          `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageSize.width.toFixed(2)} ${pageSize.height.toFixed(2)}] `,
+          `/Resources << /Font << /F1 ${fontId} 0 R >> /XObject << ${resources} >> >> `,
+          `/Contents ${page.contentId} 0 R >>`
+        ]));
+      }
+
+      const kids = pages.map((page) => `${page.pageId} 0 R`).join(" ");
+      objects.set(pagesId, makePdfObject(pagesId, [`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`]));
+
+      const orderedIds = [...objects.keys()].sort((a, b) => a - b);
+      const parts = [encodePdfString("%PDF-1.4\n")];
+      const offsets = [0];
+      let size = parts[0].length;
+
+      for (const id of orderedIds) {
+        offsets[id] = size;
+        for (const part of objects.get(id)) {
+          parts.push(part);
+          size += part.length;
+        }
+      }
+
+      const xrefOffset = size;
+      let xref = `xref\n0 ${nextId}\n0000000000 65535 f \n`;
+      for (let id = 1; id < nextId; id++) {
+        xref += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
+      }
+      xref += `trailer\n<< /Size ${nextId} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+      parts.push(encodePdfString(xref));
+
+      return new Blob(parts, { type: "application/pdf" });
+    }
+
+    async function downloadPdf() {
+      if (!extracted.length || busy) return;
+      pdfBtn.disabled = true;
+      zipBtn.disabled = true;
+      setStatus("A4 PDFを作成中...");
+      try {
+        const images = [];
+        for (let index = 0; index < extracted.length; index++) {
+          images.push(await frameToJpeg(extracted[index]));
+          setStatus(`PDF用画像を準備中... ${index + 1} / ${extracted.length}`);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        const pdf = buildPdf(images, {
+          cols: Math.min(4, Math.max(1, Number(pdfColsInput.value) || 2)),
+          rows: Math.min(10, Math.max(1, Number(pdfRowsInput.value) || 7)),
+          marginMm: Math.min(30, Math.max(5, Number(pdfMarginInput.value) || 12)),
+          gapMm: Math.min(12, Math.max(0, Number(pdfGapInput.value) || 4)),
+          orientation: pdfOrientationInput.value,
+          labels: pdfLabelsInput.checked
+        });
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement("a");
+        const base = fileInput.files[0]?.name?.replace(/\.[^.]+$/, "") || "frames";
+        link.href = url;
+        link.download = `${base}_a4_layout.pdf`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        setStatus("A4 PDFを保存しました。");
+      } catch (error) {
+        setStatus(error.message || "PDFの作成に失敗しました。", true);
+      } finally {
+        pdfBtn.disabled = extracted.length === 0;
+        zipBtn.disabled = extracted.length === 0;
+      }
+    }
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function writeU16(view, offset, value) {
+      view.setUint16(offset, value, true);
+    }
+
+    function writeU32(view, offset, value) {
+      view.setUint32(offset, value, true);
+    }
+
+    async function createZip(files) {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const file of files) {
+        const data = new Uint8Array(await file.blob.arrayBuffer());
+        const name = encoder.encode(file.name);
+        const crc = crc32(data);
+
+        const local = new Uint8Array(30 + name.length);
+        const localView = new DataView(local.buffer);
+        writeU32(localView, 0, 0x04034b50);
+        writeU16(localView, 4, 20);
+        writeU16(localView, 6, 0);
+        writeU16(localView, 8, 0);
+        writeU16(localView, 10, 0);
+        writeU16(localView, 12, 0);
+        writeU32(localView, 14, crc);
+        writeU32(localView, 18, data.length);
+        writeU32(localView, 22, data.length);
+        writeU16(localView, 26, name.length);
+        writeU16(localView, 28, 0);
+        local.set(name, 30);
+        localParts.push(local, data);
+
+        const central = new Uint8Array(46 + name.length);
+        const centralView = new DataView(central.buffer);
+        writeU32(centralView, 0, 0x02014b50);
+        writeU16(centralView, 4, 20);
+        writeU16(centralView, 6, 20);
+        writeU16(centralView, 8, 0);
+        writeU16(centralView, 10, 0);
+        writeU16(centralView, 12, 0);
+        writeU16(centralView, 14, 0);
+        writeU32(centralView, 16, crc);
+        writeU32(centralView, 20, data.length);
+        writeU32(centralView, 24, data.length);
+        writeU16(centralView, 28, name.length);
+        writeU16(centralView, 30, 0);
+        writeU16(centralView, 32, 0);
+        writeU16(centralView, 34, 0);
+        writeU16(centralView, 36, 0);
+        writeU32(centralView, 38, 0);
+        writeU32(centralView, 42, offset);
+        central.set(name, 46);
+        centralParts.push(central);
+
+        offset += local.length + data.length;
+      }
+
+      const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+      const end = new Uint8Array(22);
+      const endView = new DataView(end.buffer);
+      writeU32(endView, 0, 0x06054b50);
+      writeU16(endView, 8, files.length);
+      writeU16(endView, 10, files.length);
+      writeU32(endView, 12, centralSize);
+      writeU32(endView, 16, offset);
+      writeU16(endView, 20, 0);
+
+      return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+    }
+
+    async function downloadZip() {
+      if (!extracted.length) return;
+      zipBtn.disabled = true;
+      setStatus("ZIPを作成中...");
+      try {
+        const zip = await createZip(extracted);
+        const url = URL.createObjectURL(zip);
+        const link = document.createElement("a");
+        const base = fileInput.files[0]?.name?.replace(/\.[^.]+$/, "") || "frames";
+        link.href = url;
+        link.download = `${base}_frames.zip`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        setStatus("ZIPを保存しました。");
+      } catch (error) {
+        setStatus(error.message || "ZIPの作成に失敗しました。", true);
+      } finally {
+        zipBtn.disabled = false;
+      }
+    }
+
+    fileInput.addEventListener("change", () => {
+      clearFrames();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      const file = fileInput.files[0];
+      if (!file) {
+        video.removeAttribute("src");
+        extractBtn.disabled = true;
+        clearBtn.disabled = true;
+        durationEl.textContent = "-";
+        sizeEl.textContent = "-";
+        estimateEl.textContent = "-";
+        setStatus("動画を選択してください。");
+        return;
+      }
+      objectUrl = URL.createObjectURL(file);
+      video.src = objectUrl;
+      setStatus("動画情報を読み込み中...");
+    });
+
+    video.addEventListener("loadedmetadata", () => {
+      durationEl.textContent = secondsLabel(video.duration);
+      sizeEl.textContent = `${video.videoWidth} x ${video.videoHeight}`;
+      extractBtn.disabled = false;
+      clearBtn.disabled = false;
+      updateEstimate();
+      setStatus("抽出設定を確認して開始できます。");
+    });
+
+    modeInput.addEventListener("change", () => {
+      const fpsMode = modeInput.value === "fps";
+      fpsField.hidden = !fpsMode;
+      intervalField.hidden = fpsMode;
+      updateEstimate();
+    });
+
+    for (const input of [fpsInput, intervalInput, limitInput]) {
+      input.addEventListener("input", updateEstimate);
+    }
+
+    extractBtn.addEventListener("click", extractFrames);
+    clearBtn.addEventListener("click", () => {
+      clearFrames();
+      setStatus(video.src ? "抽出結果をクリアしました。" : "動画を選択してください。");
+    });
+    zipBtn.addEventListener("click", downloadZip);
+    pdfBtn.addEventListener("click", downloadPdf);
+  </script>
+</body>
+</html>
